@@ -8,9 +8,7 @@ import Empty from "../components/Empty";
 import Spinner from "../components/Spinner";
 import ErrorBox from "../components/ErrorBox";
 
-const CURRENT_USER_ID = 1;
-
-function DashboardPage() {
+function DashboardPage({ userId }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState("loading");
   const [loadError, setLoadError] = useState("");
@@ -27,7 +25,7 @@ function DashboardPage() {
   useEffect(() => {
     const controller = new AbortController();
 
-    getUser(CURRENT_USER_ID, controller.signal)
+    getUser(userId, controller.signal)
       .then((data) => {
         setUser(data);
         setStatus("ready");
@@ -39,7 +37,7 @@ function DashboardPage() {
       });
 
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [userId, reloadKey]);
 
   function reload() {
     setStatus("loading");
@@ -67,13 +65,15 @@ function DashboardPage() {
     setServiceToEdit(null);
   }
 
-   async function handleSave(data) {
+  async function handleSave(data) {
     setFormError("");
     setSaving(true);
     try {
       if (serviceToEdit) {
         const updated = await updateService(serviceToEdit.id, data);
-        setServices(user.services.map((s) => (s.id === updated.id ? updated : s)));
+        setServices(
+          user.services.map((s) => (s.id === updated.id ? updated : s)),
+        );
       } else {
         const created = await createService({ ...data, userId: user.id });
         setServices([...user.services, created]);
@@ -86,7 +86,7 @@ function DashboardPage() {
     }
   }
 
-   function openDelete(service) {
+  function openDelete(service) {
     setDeleteError("");
     setServiceToDelete(service);
   }

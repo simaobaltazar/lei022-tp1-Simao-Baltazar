@@ -1,19 +1,44 @@
 import { NavLink } from "react-router-dom";
 
-function Navbar() {
+function Navbar({ users, currentUser, onSelectUser }) {
   return (
     <header className="navbar">
       <span className="brand">MySubs</span>
 
       <nav className="navbar-links" aria-label="Navegação principal">
-        <NavLink to="/" end>Painel</NavLink>
+        <NavLink to="/" end>
+          Painel
+        </NavLink>
         <NavLink to="/search">Pesquisar</NavLink>
         <NavLink to="/settings">Definições</NavLink>
       </nav>
 
       <div className="navbar-actions">
-        <span className="navbar-user">Salvador Maria</span>
-        <button type="button" className="bell" aria-label="Notificações">🔔</button>
+        {users.length > 0 && (
+          <>
+            <label htmlFor="current-user" className="sr-only">
+              Utilizador atual
+            </label>
+            <select
+              id="current-user"
+              className="user-select"
+              value={currentUser ? currentUser.id : ""}
+              onChange={(event) => onSelectUser(Number(event.target.value))}
+            >
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nameUser}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <NavLink to="/users/new" className="new-user-link">
+          + Utilizador
+        </NavLink>
+        <button type="button" className="bell" aria-label="Notificações">
+          🔔
+        </button>
       </div>
     </header>
   );

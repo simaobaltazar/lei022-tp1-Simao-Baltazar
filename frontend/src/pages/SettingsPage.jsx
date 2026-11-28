@@ -1,32 +1,12 @@
 import { useEffect, useState } from "react";
 import { getUser, updateUser, deleteUser } from "../api";
-import { formatDate } from "../utils";
+import { formatDate, validateUser } from "../utils";
 import FormField from "../components/FormField";
 import ConfirmModal from "../components/ConfirmModal";
 import Spinner from "../components/Spinner";
 import ErrorBox from "../components/ErrorBox";
 
-const CURRENT_USER_ID = 1; // provisório: no passo C passa a ser o utilizador escolhido no menu
-
-function validate(nameUser, email) {
-  const errors = {};
-
-  if (nameUser.trim() === "") {
-    errors.nameUser = "O nome é obrigatório.";
-  } else if (nameUser.length > 100) {
-    errors.nameUser = "O nome tem no máximo 100 caracteres.";
-  }
-
-  if (email.trim() === "") {
-    errors.email = "O email é obrigatório.";
-  } else if (!/^\S+@\S+\.\S+$/.test(email)) {
-    errors.email = "O email não é válido.";
-  }
-
-  return errors;
-}
-
-function SettingsPage() {
+function SettingsPage({ userId, onUserUpdated, onUserDeleted }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState("loading");
   const [loadError, setLoadError] = useState("");
@@ -35,7 +15,7 @@ function SettingsPage() {
   useEffect(() => {
     const controller = new AbortController();
 
-    getUser(CURRENT_USER_ID, controller.signal)
+    getUser(userId, controller.signal)
       .then((data) => {
         setUser(data);
         setStatus("ready");
@@ -47,7 +27,7 @@ function SettingsPage() {
       });
 
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [userId, reloadKey]);
 
   function reload() {
     setStatus("loading");
@@ -70,11 +50,19 @@ function SettingsPage() {
     );
   }
 
-  return <SettingsForm user={user} onUserChange={setUser} />;
+  return (
+    <SettingsForm
+      user={user}
+      onUserChange={(updated) => {
+        setUser(updated);
+        onUserUpdated(updated);
+      }}
+      onDeleted={onUserDeleted}
+    />
+  );
 }
 
-// O formulário: só aparece quando o utilizador já chegou da API
-function SettingsForm({ user, onUserChange }) {
+function SettingsForm({ user, onUserChange, onDeleted }) {
   const [nameUser, setNameUser] = useState(user.nameUser);
   const [email, setEmail] = useState(user.email);
   const [errors, setErrors] = useState({});
@@ -85,14 +73,13 @@ function SettingsForm({ user, onUserChange }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [deleted, setDeleted] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
     setSaveError("");
 
-    const newErrors = validate(nameUser, email);
+    const newErrors = validateUser(nameUser, email);
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) {
       return;
@@ -123,8 +110,7 @@ function SettingsForm({ user, onUserChange }) {
     setDeleting(true);
     try {
       await deleteUser(user.id);
-      setConfirmOpen(false);
-      setDeleted(true);
+      onDeleted(user.id);
     } catch (error) {
       setDeleteError(error.message);
     } finally {
@@ -156,11 +142,7 @@ function SettingsForm({ user, onUserChange }) {
           error={errors.email}
         />
 
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={saving || deleted}
-        >
+        <button type="submit" className="btn btn-primary" disabled={saving}>
           {saving ? "A guardar…" : "Guardar alterações"}
         </button>
 
@@ -182,15 +164,9 @@ function SettingsForm({ user, onUserChange }) {
           Só é possível apagar a conta depois de remover todas as subscrições.
         </p>
 
-        {deleted ? (
-          <p className="success-message" role="status">
-            Conta apagada.
-          </p>
-        ) : (
-          <button type="button" className="btn btn-danger" onClick={openDelete}>
-            Apagar conta
-          </button>
-        )}
+        <button type="button" className="btn btn-danger" onClick={openDelete}>
+          Apagar conta
+        </button>
       </section>
 
       {confirmOpen && (

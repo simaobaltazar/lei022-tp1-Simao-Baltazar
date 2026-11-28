@@ -396,6 +396,32 @@ p {
   margin-top: 1rem;
 }
 
+.user-select {
+  font: inherit;
+  font-size: 0.85rem;
+  color: #ffffff;
+  background: transparent;
+  border: 1px solid var(--primary-light);
+  border-radius: 8px;
+  padding: 0.3rem 0.5rem;
+  cursor: pointer;
+}
+
+.user-select option {
+  color: var(--text);
+}
+
+.new-user-link {
+  color: var(--primary-line);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.new-user-link:hover,
+.new-user-link.active {
+  color: #ffffff;
+}
+
 @media (max-width: 640px) {
   .navbar {
     flex-wrap: wrap;
