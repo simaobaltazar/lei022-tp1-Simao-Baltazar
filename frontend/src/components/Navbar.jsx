@@ -3,7 +3,9 @@ import { NavLink } from "react-router-dom";
 function Navbar({ users, currentUser, onSelectUser }) {
   return (
     <header className="navbar">
-      <span className="brand">MySubs</span>
+      <span className="brand">
+        <img src="/logo-mysubs.png" alt="MySubs" className="brand-logo" />
+      </span>
 
       <nav className="navbar-links" aria-label="Navegação principal">
         <NavLink to="/" end>

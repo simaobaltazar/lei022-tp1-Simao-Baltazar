@@ -3,19 +3,20 @@
 }
 
 :root {
-  --primary-dark: #3c3489;
-  --primary-light: #afa9ec;
-  --primary-line: #cecbf6;
-  --primary: #534ab7;
+  --primary-dark: #14263f;
+  --primary-light: #9ec0ea;
+  --primary-line: #c9d9ee;
+  --primary: #1f3a5f;
   --text: #1f1f1f;
   --muted: #8a8a8a;
   --line: #ececec;
-  --primary-soft: #f4f3fe;
+  --primary-soft: #eef3fa;
   --student: #7f77dd;
   --family: #1d9e75;
   --individual: #d85a30;
   --success: #1d9e75;
   --danger: #e24b4a;
+  --accent: #e8a35e;
 }
 
 body {
@@ -34,7 +35,13 @@ body {
 }
 
 .brand {
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+
+.brand-logo {
+  height: 30px;
+  width: auto;
 }
 
 .navbar-links {
@@ -49,7 +56,7 @@ body {
 
 .navbar-links a.active {
   color: #ffffff;
-  border-bottom: 2px solid #ffffff;
+  border-bottom: 2px solid var(--accent);
 }
 
 .navbar-actions {
@@ -153,7 +160,7 @@ p {
 
 .summary-note {
   font-size: 0.75rem;
-  color: var(--student);
+  color: var(--primary);
   line-height: 1.7;
 }
 
