@@ -5,6 +5,7 @@ function ConfirmModal({
   busy,
   onConfirm,
   onCancel,
+  error,
 }) {
   return (
     <div className="modal-backdrop">
@@ -16,6 +17,11 @@ function ConfirmModal({
       >
         <h2 id="modal-title">{title}</h2>
         <p className="muted">{message}</p>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
 
         <div className="modal-actions">
           <button

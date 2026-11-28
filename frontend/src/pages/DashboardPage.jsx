@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getUser, createService, updateService } from "../api";
+import { getUser, createService, updateService, deleteService } from "../api";
 import SummaryCards from "../components/SummaryCards";
 import SubscriptionTable from "../components/SubscriptionTable";
 import ConfirmModal from "../components/ConfirmModal";
@@ -18,6 +18,7 @@ function DashboardPage() {
 
   const [serviceToDelete, setServiceToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [serviceToEdit, setServiceToEdit] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -85,13 +86,23 @@ function DashboardPage() {
     }
   }
 
-  function handleConfirmDelete() {
+   function openDelete(service) {
+    setDeleteError("");
+    setServiceToDelete(service);
+  }
+
+  async function handleConfirmDelete() {
+    setDeleteError("");
     setDeleting(true);
-    setTimeout(() => {
+    try {
+      await deleteService(serviceToDelete.id);
       setServices(user.services.filter((s) => s.id !== serviceToDelete.id));
-      setDeleting(false);
       setServiceToDelete(null);
-    }, 800);
+    } catch (error) {
+      setDeleteError(error.message);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   if (status === "loading") {
@@ -145,7 +156,7 @@ function DashboardPage() {
         <SubscriptionTable
           services={user.services}
           onEdit={openEditForm}
-          onDelete={(service) => setServiceToDelete(service)}
+          onDelete={openDelete}
         />
       )}
 
@@ -167,6 +178,7 @@ function DashboardPage() {
           busy={deleting}
           onConfirm={handleConfirmDelete}
           onCancel={() => setServiceToDelete(null)}
+          error={deleteError}
         />
       )}
     </main>
