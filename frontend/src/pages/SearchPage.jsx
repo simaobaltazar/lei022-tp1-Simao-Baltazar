@@ -4,7 +4,7 @@ import SubscriptionTable from "../components/SubscriptionTable";
 import Spinner from "../components/Spinner";
 import ErrorBox from "../components/ErrorBox";
 
-function SearchPage() {
+function SearchPage({ users }) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
 
@@ -74,7 +74,7 @@ function SearchPage() {
         (results.length === 0 ? (
           <p className="muted">Nenhuma subscrição chamada "{search}".</p>
         ) : (
-          <SubscriptionTable services={results} />
+          <SubscriptionTable services={results} users={users}/>
         ))}
     </main>
   );

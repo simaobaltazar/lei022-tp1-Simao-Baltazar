@@ -1,12 +1,13 @@
 import { formatDate } from "../utils";
 
-function SubscriptionTable({ services, onEdit, onDelete }) {
+function SubscriptionTable({ services, users, onEdit, onDelete }) {
   const showActions = onEdit || onDelete;
   return (
     <table className="services-table">
       <thead>
         <tr>
           <th>Serviço</th>
+          {users && <th>Utilizador</th>}
           <th>Tipo</th>
           <th>Desde</th>
           {showActions && (
@@ -20,6 +21,10 @@ function SubscriptionTable({ services, onEdit, onDelete }) {
         {services.map((service) => (
           <tr key={service.id}>
             <td>{service.nameService}</td>
+            {users && (
+              <td>{users.find((u) => u.id === service.userId)?.nameUser}</td>
+            )}
+
             <td>
               <span className={`dot dot-${service.type}`}></span>
               {service.type}

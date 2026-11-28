@@ -107,7 +107,7 @@ function App() {
             <DashboardPage key={currentUser?.id} userId={currentUser?.id} />,
           )}
         />
-        <Route path="/search" element={<SearchPage />} />
+        <Route path="/search" element={<SearchPage users={users} />} />
         <Route
           path="/settings"
           element={userPage(
