@@ -1,126 +1,138 @@
-# Projeto: Service Manager – TP3
+# Projeto: Service Manager – TP4 (MySubs)
 
 **Identificação do estudante:** Simão Baltazar (Nº de Aluno: 240001316)  
-**Versão de Node usada:** v24.21.0  
-**Base de dados:** PostgreSQL 16 e Prisma 6
+**Domínio:** Gestão de subscrições
 
-**Domínio do recurso adicional:** Gestão de subscrições.
+**TP4:** Foi criada a **MySubs**, uma interface web em React que consome a API REST dos trabalhos anteriores. Permite consultar, criar, editar e apagar subscrições e utilizadores, com os dados guardados no PostgreSQL através da API.
 
-**TP3:** Os dados passaram da memória para uma base de dados PostgreSQL, através do Prisma. Foi acrescentada a entidade utilizador, com uma relação 1:N com as subscrições.
+## Tecnologias e versões
+
+| Parte | Tecnologias |
+| :--- | :--- |
+| Frontend | React 19, Vite 8, React Router 6.30, CSS simples |
+| API | Node.js v24.21.0, Express 5, Zod 3, cors |
+| Base de dados | PostgreSQL 16 (Docker) e Prisma 6 |
+
 ## Instalação
 
 1. Clone o repositório:
 
    ```bash
    git clone https://github.com/simaobaltazar/lei022-tp1-Simao-Baltazar.git
-   cd lei022-tp1-Simao-Baltazar/backend
+   cd lei022-tp1-Simao-Baltazar
    ```
 
-2. Instale as dependências:
+2. Instale as dependências e crie os ficheiros `.env` a partir dos exemplos:
 
    ```bash
+   cd backend
    npm install
-   ```
+   cp .env.example .env
 
-3. Crie o ficheiro `.env`
-
-   ```bash
+   cd ../frontend
+   npm install
    cp .env.example .env
    ```
 
-## Migração
+   O `frontend/.env` tem uma só variável, o endereço da API:
 
-Arranque o PostgreSQL, aplique as migrações e insira os dados iniciais:
+   ```
+   VITE_API_URL=http://localhost:3000
+   ```
 
-```bash
-docker compose up -d
-npx prisma migrate deploy
-npm run db:seed
+## Ordem de arranque (BD → API → Frontend)
+
+Cada passo num terminal próprio:
+
+1. **Base de dados** (com o Docker Desktop aberto):
+
+   ```bash
+   cd backend
+   docker compose up -d
+   npx prisma migrate deploy
+   npm run db:seed
+   ```
+
+2. **API**:
+
+   ```bash
+   cd backend
+   npm start
+   ```
+
+   Fica disponível em [http://localhost:3000](http://localhost:3000). A API só aceita pedidos do browser vindos do frontend (CORS para `http://localhost:5173`).
+
+3. **Frontend**:
+
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+   Abra [http://localhost:5173](http://localhost:5173).
+
+## Páginas
+
+| Página | Endereço | O que faz |
+| :--- | :--- | :--- |
+| Painel | `/` | Mostra o utilizador escolhido, o resumo das suas subscrições e a tabela. Permite criar, editar e apagar subscrições |
+| Pesquisar | `/search` | Pesquisa as subscrições de todos os utilizadores pelo nome  |
+| Definições | `/settings` | Editar o nome e o email do utilizador, e apagar a conta |
+| Novo utilizador | `/users/new` | Criar um utilizador, que passa a ser o utilizador do painel |
+| Não encontrada | qualquer outro | Mensagem de página inexistente, com ligação de volta ao painel principal |
+
+O utilizador do painel escolhe-se no menu da barra de navegação (é provisório, até haver autenticação no TP5).
+
+## Organização do código
+
+```
+frontend/src/
+├── api.js          ← todas as chamadas à API
+├── App.jsx         ← rotas e utilizador escolhido
+├── utils.js        ← formatar datas e validar o utilizador
+├── styles.css      ← estilos e versão para telemóvel(@media)
+├── pages/          ← uma por ecrã
+└── components/     ← peças reutilizáveis tipo Lego
 ```
 
-## Execução
-
-```bash
-node server.js
-```
-
-A API fica disponível em [http://localhost:3000](http://localhost:3000).
-
-## Modelo de dados
-
-Um utilizador pode ter várias subscrições, e cada subscrição pertence a um só utilizador (relação 1:N).
-
-**User**
-
-| Campo | Tipo | Regras |
-| :--- | :--- | :--- |
-| `id` | Int | Chave primária, gerada pela base de dados |
-| `nameUser` | String | Obrigatório |
-| `email` | String | Obrigatório e único |
-| `createdAt` | DateTime | Preenchido automaticamente |
-
-**Service**
-
-| Campo | Tipo | Regras |
-| :--- | :--- | :--- |
-| `id` | Int | Chave primária, gerada pela base de dados |
-| `nameService` | String | Obrigatório e único por utilizador |
-| `type` | Enum | `student`, `individual` e `family` |
-| `joining` | DateTime | Gerado pela base de dados|
-| `userId` | Int | Chave estrangeira para `User`|
-
-## Endpoints
-
-| Método | Endpoint | Corpo | Sucesso | Erros |
-| :--- | :--- | :--- | :--- | :--- |
-| **GET** | `/api/serviceManager` | `name`| 200 | 500 |
-| **GET** | `/api/serviceManager/:id` | — | 200 | 400, 404 |
-| **POST** | `/api/serviceManager` | `{ nameService, type, userId }` | 201 | 400, 404, 409 |
-| **PUT** | `/api/serviceManager/:id` | `{ nameService, type }` | 200 | 400, 404, 409 |
-| **DELETE** | `/api/serviceManager/:id` | — | 204 | 400, 404 |
-| **GET** | `/api/users` | — | 200 | 500 |
-| **GET** | `/api/users/:id` | — | 200 (com as subscrições) | 400, 404 |
-| **POST** | `/api/users` | `{ nameUser, email, services? }` | 201 | 400, 409 |
-| **DELETE** | `/api/users/:id` | — | 204 | 400, 404, 409 |
-
-* O `POST /api/users` cria o utilizador e as suas subscrições numa transação.
-* O `DELETE /api/users/:id` é recusado se o utilizador ainda tiver subscrições.
-
-## Erros
-
-Os erros da base de dados são traduzidos para as exceções da API:
-
-| Erro do Prisma | Significado | Resposta |
-| :--- | :--- | :--- |
-| `P2002` | Valor único repetido | 409 |
-| `P2003` | Violação de uma relação | 409 |
-| `P2025` | Registo inexistente | 404 |
+| Componente | Função |
+| :--- | :--- |
+| `Navbar` | Barra de navegação, com o menu do utilizador |
+| `SummaryCards` | Os 4 indicadores do resumo, calculados a partir das subscrições |
+| `SubscriptionTable` | Tabela das subscrições, com os botões de editar e apagar |
+| `ServiceFormModal` | Formulário da subscrição, em modo de criação ou de edição |
+| `ConfirmModal` | Pedido de confirmação antes de apagar |
+| `FormField` | Campo de formulário com `<label>` e mensagem de erro |
+| `Spinner` | Estado "a carregar" |
+| `ErrorBox` | Estado de erro, com o botão "Tentar de novo" |
+| `Empty` | Estado "sem registos" |
 
 ## Testes
 
-As evidências estão em `tests/tp3/`. Os testes podem ser repetidos importando no Postman `tests/tp3/postman/TP3-persistencia.postman_collection.json`.
-| Teste | Esperado | Obtido |
-| :--- | :--- | :--- |
-| S1 – GET lista de subscrições | 200 | 200 |
-| S2 – POST subscrição válida | 201 | 201 |
-| S2F – POST subscrição sem `userId` | 400 | 400 |
-| S3 – GET subscrição por id | 200 | 200 |
-| S3F – GET subscrição inexistente | 404 | 404 |
-| S4 – PUT subscrição válida | 200 | 200 |
-| S4F – PUT subscrição com tipo inválido | 400 | 400 |
-| S5 – DELETE subscrição | 204 | 204 |
-| S5F – DELETE subscrição já apagada | 404 | 404 |
-| U1 – GET lista de utilizadores | 200 | 200 |
-| U2 – POST utilizador com subscrições (transação) | 201 | 201 |
-| U2F – POST utilizador sem email | 400 | 400 |
-| U3 – GET utilizador com subscrições | 200 | 200 |
-| U3F – GET utilizador inexistente | 404 | 404 |
-| U5 – DELETE utilizador sem subscrições | 204 | 204 |
-| U5F – DELETE utilizador com subscrições | 409 | 409 |
-| U6F – POST com subscrições repetidas (rollback da transação) | 409 | 409 |
-| Persistência – `GET /api/users` antes e depois de reiniciar a API | Mesmos dados | Mesmos dados |
+Testes manuais. As capturas de ecrã estão em `tests/tp4/evidencias/`.
+
+| Teste | Evidência |
+| :--- | :--- |
+| Abrir o painel principal | `01-painel.png` |
+| Pesquisar "netflix" | `02-pesquisa.png` |
+| Criar uma subscrição e recarregar a página | `03-criar-depois-f5.png` |
+| Criar com os campos vazios | `04-validacao.png` |
+| Criar com um nome repetido | `05-erro-409.png` |
+| API desligada | `06-api-desligada.png` |
+| Painel no ecrã de telemóvel | `07-mobile.png` |
+
+## Limitações conhecidas
+
+* A pesquisa só encontra o **nome completo** do serviço (a API usa `equals`) ou seja "netflix" encontra "Netflix", mas "net" não.
+* Não foram feitos testes automáticos.
+* A pesquisa mostra as subscrições de todos os utilizadores, e não só as do utilizador escolhido vai ser corrigido no Tp5.
+
+## Commit a avaliar
+
+Tag `tp4-entrega`.
 
 ## Utilização de IA
 
 * **Ferramenta:** Claude
-* **Finalidade:** Explicação dos conceitos do Prisma e ajuda na elaboração da coleção Postman.
+* **Finalidade:** Planeamento do trabalho, explicação dos conceitos de React (componentes, props, estado, efeitos, rotas) e revisão do código.
+* **Partes geradas:** O  `api.js`, a ligação das páginas à API e o menu de utilizador foram gerados com ajuda da IA, e depois adaptados e testados por mim. O HTML e o CSS do painel foram escritos por mim, com a explicação da IA.
