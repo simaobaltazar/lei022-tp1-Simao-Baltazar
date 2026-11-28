@@ -1,8 +1,12 @@
-import { useState } from "react";
-import { user } from "../data";
+import { useEffect, useState } from "react";
+import { getUser, updateUser, deleteUser } from "../api";
 import { formatDate } from "../utils";
 import FormField from "../components/FormField";
 import ConfirmModal from "../components/ConfirmModal";
+import Spinner from "../components/Spinner";
+import ErrorBox from "../components/ErrorBox";
+
+const CURRENT_USER_ID = 1; // provisório: no passo C passa a ser o utilizador escolhido no menu
 
 function validate(nameUser, email) {
   const errors = {};
@@ -23,19 +27,70 @@ function validate(nameUser, email) {
 }
 
 function SettingsPage() {
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getUser(CURRENT_USER_ID, controller.signal)
+      .then((data) => {
+        setUser(data);
+        setStatus("ready");
+      })
+      .catch((error) => {
+        if (error.name === "AbortError") return;
+        setLoadError(error.message);
+        setStatus("error");
+      });
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  function reload() {
+    setStatus("loading");
+    setReloadKey(reloadKey + 1);
+  }
+
+  if (status === "loading") {
+    return (
+      <main className="container">
+        <Spinner message="A carregar as definições…" />
+      </main>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <main className="container">
+        <ErrorBox message={loadError} onRetry={reload} />
+      </main>
+    );
+  }
+
+  return <SettingsForm user={user} onUserChange={setUser} />;
+}
+
+// O formulário: só aparece quando o utilizador já chegou da API
+function SettingsForm({ user, onUserChange }) {
   const [nameUser, setNameUser] = useState(user.nameUser);
   const [email, setEmail] = useState(user.email);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleted, setDeleted] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setMessage("");
+    setSaveError("");
 
     const newErrors = validate(nameUser, email);
     setErrors(newErrors);
@@ -44,27 +99,37 @@ function SettingsPage() {
     }
 
     setSaving(true);
-    setTimeout(() => {
-      setSaving(false);
+    try {
+      const updated = await updateUser(user.id, {
+        nameUser: nameUser.trim(),
+        email: email.trim(),
+      });
+      onUserChange({ ...user, ...updated });
       setMessage("Alterações guardadas.");
-    }, 1000);
+    } catch (error) {
+      setSaveError(error.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleDeleteAccount() {
-    setDeleting(true);
+  function openDelete() {
     setDeleteError("");
+    setConfirmOpen(true);
+  }
 
-    setTimeout(() => {
-      setDeleting(false);
+  async function handleDeleteAccount() {
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      await deleteUser(user.id);
       setConfirmOpen(false);
-      if (user.services.length > 0) {
-        setDeleteError(
-          "Não é possível apagar a conta enquanto tiver subscrições. Apague-as primeiro no painel.",
-        );
-      } else {
-        setDeleted(true);
-      }
-    }, 800);
+      setDeleted(true);
+    } catch (error) {
+      setDeleteError(error.message);
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -91,13 +156,22 @@ function SettingsPage() {
           error={errors.email}
         />
 
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={saving || deleted}
+        >
           {saving ? "A guardar…" : "Guardar alterações"}
         </button>
 
         {message && (
           <p className="success-message" role="status">
             {message}
+          </p>
+        )}
+        {saveError && (
+          <p className="field-error" role="alert">
+            {saveError}
           </p>
         )}
       </form>
@@ -113,19 +187,9 @@ function SettingsPage() {
             Conta apagada.
           </p>
         ) : (
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => setConfirmOpen(true)}
-          >
+          <button type="button" className="btn btn-danger" onClick={openDelete}>
             Apagar conta
           </button>
-        )}
-
-        {deleteError && (
-          <p className="field-error" role="alert">
-            {deleteError}
-          </p>
         )}
       </section>
 
@@ -135,6 +199,7 @@ function SettingsPage() {
           message={`Tem a certeza que quer apagar a conta de ${user.nameUser}? Esta ação não pode ser desfeita.`}
           confirmLabel="Apagar conta"
           busy={deleting}
+          error={deleteError}
           onConfirm={handleDeleteAccount}
           onCancel={() => setConfirmOpen(false)}
         />
