@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { getUser } from "../api";
+import { getUser, createService, updateService } from "../api";
 import SummaryCards from "../components/SummaryCards";
 import SubscriptionTable from "../components/SubscriptionTable";
 import ConfirmModal from "../components/ConfirmModal";
 import ServiceFormModal from "../components/ServiceFormModal";
 import Empty from "../components/Empty";
-import Spinner from "../components/Spinner"; 
-import ErrorBox from "../components/ErrorBox"; 
+import Spinner from "../components/Spinner";
+import ErrorBox from "../components/ErrorBox";
 
-const CURRENT_USER_ID = 1; 
+const CURRENT_USER_ID = 1;
 
 function DashboardPage() {
   const [user, setUser] = useState(null);
@@ -66,37 +66,23 @@ function DashboardPage() {
     setServiceToEdit(null);
   }
 
-  function handleSave(data) {
-    const duplicate = user.services.some(
-      (s) =>
-        s.nameService.toLowerCase() === data.nameService.toLowerCase() &&
-        s.id !== serviceToEdit?.id,
-    );
-    if (duplicate) {
-      setFormError("Já tem uma subscrição com este nome.");
-      return;
-    }
-
+   async function handleSave(data) {
     setFormError("");
     setSaving(true);
-    setTimeout(() => {
+    try {
       if (serviceToEdit) {
-        setServices(
-          user.services.map((s) =>
-            s.id === serviceToEdit.id ? { ...s, ...data } : s,
-          ),
-        );
+        const updated = await updateService(serviceToEdit.id, data);
+        setServices(user.services.map((s) => (s.id === updated.id ? updated : s)));
       } else {
-        const newService = {
-          id: Date.now(),
-          ...data,
-          joining: new Date().toISOString(),
-        };
-        setServices([...user.services, newService]);
+        const created = await createService({ ...data, userId: user.id });
+        setServices([...user.services, created]);
       }
-      setSaving(false);
       closeForm();
-    }, 800);
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function handleConfirmDelete() {
