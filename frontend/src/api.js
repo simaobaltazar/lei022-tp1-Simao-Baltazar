@@ -19,7 +19,10 @@ async function request(path, options = {}) {
     });
   } catch (error) {
     if (error.name === "AbortError") throw error;
-    throw new ApiError(0, "Não foi possível contactar a API. Verifique se está a correr.");
+    throw new ApiError(
+      0,
+      "Não foi possível contactar a API. Verifique se está a correr.",
+    );
   }
 
   if (!response.ok) {
@@ -27,8 +30,7 @@ async function request(path, options = {}) {
     try {
       const body = await response.json();
       if (body.detail) detail = body.detail;
-    } catch {
-    }
+    } catch {}
     throw new ApiError(response.status, detail);
   }
 

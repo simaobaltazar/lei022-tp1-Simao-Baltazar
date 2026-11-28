@@ -1,19 +1,53 @@
-import { useState } from "react";
-import { user } from "../data";
+import { useEffect, useState } from "react";
+import { getUser } from "../api";
 import SummaryCards from "../components/SummaryCards";
 import SubscriptionTable from "../components/SubscriptionTable";
 import ConfirmModal from "../components/ConfirmModal";
 import ServiceFormModal from "../components/ServiceFormModal";
 import Empty from "../components/Empty";
+import Spinner from "../components/Spinner"; 
+import ErrorBox from "../components/ErrorBox"; 
+
+const CURRENT_USER_ID = 1; 
 
 function DashboardPage() {
-  const [services, setServices] = useState(user.services);
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [serviceToDelete, setServiceToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [serviceToEdit, setServiceToEdit] = useState(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getUser(CURRENT_USER_ID, controller.signal)
+      .then((data) => {
+        setUser(data);
+        setStatus("ready");
+      })
+      .catch((error) => {
+        if (error.name === "AbortError") return;
+        setLoadError(error.message);
+        setStatus("error");
+      });
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  function reload() {
+    setStatus("loading");
+    setReloadKey(reloadKey + 1);
+  }
+
+  function setServices(services) {
+    setUser({ ...user, services });
+  }
 
   function openCreateForm() {
     setServiceToEdit(null);
@@ -33,7 +67,7 @@ function DashboardPage() {
   }
 
   function handleSave(data) {
-    const duplicate = services.some(
+    const duplicate = user.services.some(
       (s) =>
         s.nameService.toLowerCase() === data.nameService.toLowerCase() &&
         s.id !== serviceToEdit?.id,
@@ -48,7 +82,7 @@ function DashboardPage() {
     setTimeout(() => {
       if (serviceToEdit) {
         setServices(
-          services.map((s) =>
+          user.services.map((s) =>
             s.id === serviceToEdit.id ? { ...s, ...data } : s,
           ),
         );
@@ -58,7 +92,7 @@ function DashboardPage() {
           ...data,
           joining: new Date().toISOString(),
         };
-        setServices([...services, newService]);
+        setServices([...user.services, newService]);
       }
       setSaving(false);
       closeForm();
@@ -68,11 +102,28 @@ function DashboardPage() {
   function handleConfirmDelete() {
     setDeleting(true);
     setTimeout(() => {
-      setServices(services.filter((s) => s.id !== serviceToDelete.id));
+      setServices(user.services.filter((s) => s.id !== serviceToDelete.id));
       setDeleting(false);
       setServiceToDelete(null);
     }, 800);
   }
+
+  if (status === "loading") {
+    return (
+      <main className="container">
+        <Spinner message="A carregar as subscrições…" />
+      </main>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <main className="container">
+        <ErrorBox message={loadError} onRetry={reload} />
+      </main>
+    );
+  }
+
   return (
     <main className="container">
       <div className="page-header">
@@ -85,12 +136,13 @@ function DashboardPage() {
           className="btn btn-primary"
           onClick={openCreateForm}
         >
-          + Nova subscrição{" "}
+          + Nova subscrição
         </button>
       </div>
 
-      <SummaryCards services={services} />
-      {services.length === 0 ? (
+      <SummaryCards services={user.services} />
+
+      {user.services.length === 0 ? (
         <Empty
           title="Ainda não tem subscrições"
           text="Adicione a primeira para começar a acompanhá-las aqui."
@@ -100,13 +152,12 @@ function DashboardPage() {
             className="btn btn-primary"
             onClick={openCreateForm}
           >
-            {" "}
-            + Adicionar subscrição{" "}
+            + Adicionar subscrição
           </button>
         </Empty>
       ) : (
         <SubscriptionTable
-          services={services}
+          services={user.services}
           onEdit={openEditForm}
           onDelete={(service) => setServiceToDelete(service)}
         />
