@@ -10,7 +10,12 @@ const { PrismaClient} = require('@prisma/client');
 const { errorHandler} = require('./src/middleware/errorHandler')
 const { validate } = require('./src/middleware/validate');
 const { createServiceSchema, idParamSchema, updateServiceSchema } = require('./src/schemas/serviceSchemas');
-const { createUserSchema, updateUserSchema} = require('./src/schemas/userSchemas')
+const { updateUserSchema } = require('./src/schemas/userSchemas');
+const { registerSchema, loginSchema } = require('./src/schemas/authSchemas');
+const { UnauthorizedException } = require('./src/exceptions/UnauthorizedException');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
 
 for (const name of ['JWT_SECRET', 'DATABASE_URL']) {
   if (!process.env[name]) {
@@ -21,7 +26,54 @@ for (const name of ['JWT_SECRET', 'DATABASE_URL']) {
 
 const PORT = 3000;
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({ omit: { user: { passwordHash: true } } });
+
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    message: { status: 429, title: 'Too Many Requests', detail: 'Demasiadas tentativas. Tente mais tarde.' }
+});
+
+app.post('/api/auth/register', validate(registerSchema), async (req, res) => {
+    const { nameUser, email, password } = req.body;
+
+    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (existingUser) {
+        throw new ConflictException('A user with this email already exists');
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await prisma.user.create({
+        data: { nameUser, email, passwordHash }
+    });
+
+    res.status(201).json(user);
+});
+
+app.post('/api/auth/login', loginLimiter, validate(loginSchema), async (req, res) => {
+    const { email, password } = req.body;
+
+    const user = await prisma.user.findUnique({
+        where: { email },
+        omit: { passwordHash: false }
+    });
+
+    const passwordOk = user && await bcrypt.compare(password, user.passwordHash);
+    if (!passwordOk) {
+        throw new UnauthorizedException('Credenciais inválidas');
+    }
+
+    const token = jwt.sign(
+        { sub: String(user.id), role: user.role },
+        process.env.JWT_SECRET,
+        { algorithm: 'HS256', expiresIn: '1h' }
+    );
+
+    res.status(200).json({
+        token,
+        user: { id: user.id, nameUser: user.nameUser, email: user.email, role: user.role }
+    });
+});
 
 app.get('/api/serviceManager', async (req, res)=> {
 
@@ -96,40 +148,6 @@ app.post('/api/serviceManager', validate(createServiceSchema), async (req, res) 
 
     res.status(201).json(newService);
 })
-
-app.post('/api/users', validate(createUserSchema) ,async (req,res) =>{
-    const {nameUser, email, services} = req.body;
-
-    const existingUser = await prisma.user.findUnique({where: { email }});
-
-    if(existingUser){
-        throw new ConflictException("A user with this email already exists");
-    }
-
-    const user = await prisma.$transaction(async (tx) => {
-
-        const newUser = await tx.user.create({
-            data: {nameUser, email}
-        });
-
-        for(const service of services){
-            await tx.service.create({
-                data: {nameService: service.nameService, type: service.type, userId: newUser.id}
-            })
-        }
-        return tx.user.findUnique({
-            where:{id: newUser.id},
-            include: { services: true}
-        });
-    } );
-
-    for(const service of user.services){
-        sendWebhook('service.created', service);
-    }
-
-    res.set('Location', `/api/users/${user.id}`)
-    res.status(201).json(user);
-});
 
 app.put('/api/serviceManager/:id', validate(idParamSchema, 'params'), validate(updateServiceSchema), async (req, res) => {
     const {nameService, type} = req.body;
