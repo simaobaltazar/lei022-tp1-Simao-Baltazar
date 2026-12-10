@@ -17,6 +17,7 @@ import SettingsPage from "./pages/SettingsPage";
 import NewUserPage from "./pages/NewUserPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 
 function App() {
   const navigate = useNavigate();
@@ -136,6 +137,7 @@ function App() {
           element={<NewUserPage onCreated={handleUserCreated} />}
         />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>
