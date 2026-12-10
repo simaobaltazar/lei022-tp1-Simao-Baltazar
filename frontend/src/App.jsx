@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { Routes, Route, Link, useNavigate } from "react-router-dom";
+import {
+  Routes,
+  Route,
+  Link,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import { listUsers } from "./api";
 import Navbar from "./components/Navbar";
 import Spinner from "./components/Spinner";
@@ -10,9 +16,13 @@ import SearchPage from "./pages/SearchPage";
 import SettingsPage from "./pages/SettingsPage";
 import NewUserPage from "./pages/NewUserPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import LoginPage from "./pages/LoginPage";
 
 function App() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthPage =
+    location.pathname === "/login" || location.pathname === "/register";
 
   const [users, setUsers] = useState([]);
   const [status, setStatus] = useState("loading");
@@ -95,11 +105,13 @@ function App() {
 
   return (
     <>
-      <Navbar
-        users={users}
-        currentUser={currentUser}
-        onSelectUser={setSelectedUserId}
-      />
+      {!isAuthPage && (
+        <Navbar
+          users={users}
+          currentUser={currentUser}
+          onSelectUser={setSelectedUserId}
+        />
+      )}
       <Routes>
         <Route
           path="/"
@@ -123,6 +135,7 @@ function App() {
           path="/users/new"
           element={<NewUserPage onCreated={handleUserCreated} />}
         />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </>
