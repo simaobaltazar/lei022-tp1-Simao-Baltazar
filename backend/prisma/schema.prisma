@@ -13,23 +13,30 @@ enum ServiceType {
   individual
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
-  id        Int       @id @default(autoincrement())
-  nameUser  String    @db.VarChar(100)
-  email     String    @unique @db.VarChar(255)
-  createdAt DateTime  @default(now())
-  services  Service[]
+  id           Int       @id @default(autoincrement())
+  nameUser     String    @db.VarChar(100)
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @db.VarChar(255)
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
+  services     Service[]
 
   @@map("users")
 }
 
 model Service {
-  id          Int      @id @default(autoincrement())
-  nameService String   @db.VarChar(100)
+  id          Int         @id @default(autoincrement())
+  nameService String      @db.VarChar(100)
   type        ServiceType
-  joining     DateTime @default(now())
+  joining     DateTime    @default(now())
   userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([userId, nameService])
   @@index([userId])

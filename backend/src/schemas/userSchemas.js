@@ -15,4 +15,4 @@ const updateUserSchema = z.object({
     email: z.string().trim().email().max(255)
 })
 
-module.exports = { createUserSchema };
+module.exports = { createUserSchema, updateUserSchema };
