@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '10kb' }));
 app.use(cors({ origin: 'http://localhost:5173'}));
 const { ItemNotFoundException } = require('./src/exceptions/ItemNotFoundException');
 const { ConflictException } = require('./src/exceptions/ConflictException');
@@ -11,6 +11,13 @@ const { errorHandler} = require('./src/middleware/errorHandler')
 const { validate } = require('./src/middleware/validate');
 const { createServiceSchema, idParamSchema, updateServiceSchema } = require('./src/schemas/serviceSchemas');
 const { createUserSchema, updateUserSchema} = require('./src/schemas/userSchemas')
+
+for (const name of ['JWT_SECRET', 'DATABASE_URL']) {
+  if (!process.env[name]) {
+    console.error(`Falta a variável de ambiente ${name}. Veja o .env.example.`);
+    process.exit(1);
+  }
+}
 
 const PORT = 3000;
 
