@@ -4,14 +4,13 @@ const allowedTypes = ['student','individual','family'];
 
 const createServiceSchema = z.object({
     nameService: z.string().trim().min(1).max(100),
-    type: z.enum(allowedTypes),
-    userId: z.number().int().positive()
-});
+    type: z.enum(allowedTypes)
+}).strict();
 
 const updateServiceSchema = z.object({
     nameService: z.string().trim().min(1).max(100),
     type: z.enum(allowedTypes)
-});
+}).strict();
 
 const idParamSchema = z.object({
     id: z.coerce.number().int().positive()

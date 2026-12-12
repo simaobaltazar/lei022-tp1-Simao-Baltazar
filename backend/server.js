@@ -13,6 +13,8 @@ const { createServiceSchema, idParamSchema, updateServiceSchema } = require('./s
 const { updateUserSchema } = require('./src/schemas/userSchemas');
 const { registerSchema, loginSchema } = require('./src/schemas/authSchemas');
 const { UnauthorizedException } = require('./src/exceptions/UnauthorizedException');
+const { ForbiddenException } = require('./src/exceptions/ForbiddenException');
+const { auth, adminOnly } = require('./src/middleware/auth');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { rateLimit } = require('express-rate-limit');
@@ -75,19 +77,34 @@ app.post('/api/auth/login', loginLimiter, validate(loginSchema), async (req, res
     });
 });
 
+app.use('/api', auth);
+
+function ownerFilter(req) {
+    return req.user.role === 'ADMIN' ? {} : { userId: req.user.id };
+}
+
+function checkSelfOrAdmin(req, id) {
+    if (req.user.role !== 'ADMIN' && req.user.id !== id) {
+        throw new ForbiddenException();
+    }
+}
+
 app.get('/api/serviceManager', async (req, res)=> {
 
     const nameFilter = req.query.name;
 
    const services = await prisma.service.findMany({
-        where: nameFilter ? {nameService:{ equals: nameFilter, mode: 'insensitive'} } : {},
+        where: {
+            ...ownerFilter(req),
+            ...(nameFilter ? { nameService: { equals: nameFilter, mode: 'insensitive' } } : {})
+        },
         orderBy: {id: 'asc'}
    });
     
     res.status(200).json(services);
 })
 
-app.get('/api/users', async (req, res)=> {
+app.get('/api/users', adminOnly, async (req, res)=> {
     const users = await prisma.user.findMany({
         orderBy: {id: 'asc'}
    });
@@ -98,7 +115,7 @@ app.get('/api/users', async (req, res)=> {
 app.get('/api/serviceManager/:id', validate(idParamSchema, 'params'),async (req, res) => {
     const id = Number(req.params.id);
 
-    const service = await prisma.service.findUnique({where: {id} });
+    const service = await prisma.service.findFirst({ where: { id, ...ownerFilter(req) } });
 
     if(!service){
         throw new ItemNotFoundException();
@@ -108,6 +125,7 @@ app.get('/api/serviceManager/:id', validate(idParamSchema, 'params'),async (req,
 
 app.get('/api/users/:id', validate(idParamSchema, 'params'),async (req, res) => {
     const id = Number(req.params.id);
+    checkSelfOrAdmin(req, id);
 
     const user = await prisma.user.findUnique({
         where: {id},
@@ -122,13 +140,8 @@ app.get('/api/users/:id', validate(idParamSchema, 'params'),async (req, res) => 
 })
 
 app.post('/api/serviceManager', validate(createServiceSchema), async (req, res) => { 
-    const {nameService, type, userId} = req.body;
-
-    const user = await prisma.user.findUnique({where: {id: userId}});
-
-    if(!user){
-        throw new ItemNotFoundException();
-    }
+    const {nameService, type} = req.body;
+    const userId = req.user.id;
 
     const existingService = await prisma.service.findFirst({
         where:{userId, nameService:{ equals: nameService, mode: 'insensitive'}}
@@ -153,7 +166,7 @@ app.put('/api/serviceManager/:id', validate(idParamSchema, 'params'), validate(u
     const {nameService, type} = req.body;
     const id = Number(req.params.id);
 
-    const service = await prisma.service.findUnique({where: {id}});
+    const service = await prisma.service.findFirst({ where: { id, ...ownerFilter(req) } });
 
     if(!service){
         throw new ItemNotFoundException();
@@ -186,6 +199,7 @@ app.put('/api/serviceManager/:id', validate(idParamSchema, 'params'), validate(u
 app.put('/api/users/:id', validate(idParamSchema, 'params'), validate(updateUserSchema), async (req,res) => {
     const id = req.params.id;
     const {nameUser, email} = req.body;
+    checkSelfOrAdmin(req, id);
 
     const user = await prisma.user.findUnique( {where: {id} });
 
@@ -208,7 +222,7 @@ app.put('/api/users/:id', validate(idParamSchema, 'params'), validate(updateUser
 app.delete('/api/serviceManager/:id', validate(idParamSchema, 'params') ,async (req, res) => {
     const id = Number(req.params.id);
     
-    const service = await prisma.service.findUnique({where: {id}});
+    const service = await prisma.service.findFirst({ where: { id, ...ownerFilter(req) } });
 
     if(!service){
         throw new ItemNotFoundException();
@@ -223,6 +237,7 @@ app.delete('/api/serviceManager/:id', validate(idParamSchema, 'params') ,async (
 
 app.delete('/api/users/:id', validate(idParamSchema, 'params') ,async (req,res) => {
         const id = Number(req.params.id);
+        checkSelfOrAdmin(req, id);
 
         const user = await prisma.user.findUnique({where: {id}});
 
