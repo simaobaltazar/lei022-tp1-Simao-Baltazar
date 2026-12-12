@@ -1,138 +1,120 @@
-# Projeto: Service Manager – TP4 (MySubs)
+# Projeto: Service Manager – TP5 (MySubs)
 
 **Identificação do estudante:** Simão Baltazar (Nº de Aluno: 240001316)  
 **Domínio:** Gestão de subscrições
 
-**TP4:** Foi criada a **MySubs**, uma interface web em React que consome a API REST dos trabalhos anteriores. Permite consultar, criar, editar e apagar subscrições e utilizadores, com os dados guardados no PostgreSQL através da API.
+**TP5:** Foi acrescentada autenticação e autorização à API: registo e login com password, sessão com JWT, papéis `USER` e `ADMIN`, e cada utilizador só acede às suas próprias subscrições.
 
 ## Tecnologias e versões
 
 | Parte | Tecnologias |
 | :--- | :--- |
-| Frontend | React 19, Vite 8, React Router 6.30, CSS simples |
-| API | Node.js v24.21.0, Express 5, Zod 3, cors |
+| Frontend | React 19, Vite 8, React Router 6.30 |
+| API | Node.js v24, Express 5, Zod 3, cors, bcryptjs, jsonwebtoken|
 | Base de dados | PostgreSQL 16 (Docker) e Prisma 6 |
 
 ## Instalação
 
-1. Clone o repositório:
+1. Clone o repositório e instale as dependências:
 
    ```bash
    git clone https://github.com/simaobaltazar/lei022-tp1-Simao-Baltazar.git
    cd lei022-tp1-Simao-Baltazar
+   cd backend && npm install
+   cd ../frontend && npm install
    ```
 
-2. Instale as dependências e crie os ficheiros `.env` a partir dos exemplos:
+2. Crie os ficheiros `.env` a partir dos exemplos (`backend/.env.example` e `frontend/.env.example`).
+
+3. No `backend/.env`, gere um segredo aleatório para o `JWT_SECRET`:
 
    ```bash
-   cd backend
-   npm install
-   cp .env.example .env
-
-   cd ../frontend
-   npm install
-   cp .env.example .env
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 
-   O `frontend/.env` tem uma só variável, o endereço da API:
+   Se faltar o `JWT_SECRET` ou o `DATABASE_URL`, a API não arranca.
 
-   ```
-   VITE_API_URL=http://localhost:3000
-   ```
+O `.env` e o `node_modules` estão no `.gitignore`. O `.env.example` não contém segredos reais.
 
-## Ordem de arranque (BD → API → Frontend)
+## Execução (BD → API → Frontend)
 
-Cada passo num terminal próprio:
+```bash
+# 1. Base de dados
+cd backend
+docker compose up -d
+npx prisma migrate reset
+npm run db:seed
 
-1. **Base de dados** (com o Docker Desktop aberto):
+# 2. API (http://localhost:3000)
+npm start
 
-   ```bash
-   cd backend
-   docker compose up -d
-   npx prisma migrate deploy
-   npm run db:seed
-   ```
+# 3. Frontend (http://localhost:5173)
+cd ../frontend
+npm run dev
+```
 
-2. **API**:
+## Utilizadores de teste
 
-   ```bash
-   cd backend
-   npm start
-   ```
+Criados pelo seed:
 
-   Fica disponível em [http://localhost:3000](http://localhost:3000). A API só aceita pedidos do browser vindos do frontend (CORS para `http://localhost:5173`).
-
-3. **Frontend**:
-
-   ```bash
-   cd frontend
-   npm run dev
-   ```
-
-   Abra [http://localhost:5173](http://localhost:5173).
-
-## Páginas
-
-| Página | Endereço | O que faz |
+| Email | Password | Papel |
 | :--- | :--- | :--- |
-| Painel | `/` | Mostra o utilizador escolhido, o resumo das suas subscrições e a tabela. Permite criar, editar e apagar subscrições |
-| Pesquisar | `/search` | Pesquisa as subscrições de todos os utilizadores pelo nome  |
-| Definições | `/settings` | Editar o nome e o email do utilizador, e apagar a conta |
-| Novo utilizador | `/users/new` | Criar um utilizador, que passa a ser o utilizador do painel |
-| Não encontrada | qualquer outro | Mensagem de página inexistente, com ligação de volta ao painel principal |
+| `admin@mysubs.pt` | `Admin123!` | ADMIN |
+| `salvador@example.com` | `User123!` | USER |
+| `maria@exemplo.pt` | `User123!` | USER |
 
-O utilizador do painel escolhe-se no menu da barra de navegação (é provisório, até haver autenticação no TP5).
+## Rotas e permissões
 
-## Organização do código
+| Rota | Sem sessão | USER | ADMIN |
+| :--- | :--- | :--- | :--- |
+| `POST /api/auth/register` | ✅ | ✅ | ✅ |
+| `POST /api/auth/login` | ✅ (máx. 10 tentativas / 15 min) | ✅ | ✅ |
+| `GET /api/serviceManager` |  401 | Só as suas | Todas |
+| `POST /api/serviceManager` |  401 | ✅ (dono = utilizador da sessão) | ✅ |
+| `GET/PUT/DELETE /api/serviceManager/:id` |  401 | Só as suas (as outras dão 404) | Todas |
+| `GET /api/users` |  401 |  403 | ✅ |
+| `GET/PUT/DELETE /api/users/:id` |  401 | Só o próprio (os outros dão 403) | Todos |
 
-```
-frontend/src/
-├── api.js          ← todas as chamadas à API
-├── App.jsx         ← rotas e utilizador escolhido
-├── utils.js        ← formatar datas e validar o utilizador
-├── styles.css      ← estilos e versão para telemóvel(@media)
-├── pages/          ← uma por ecrã
-└── components/     ← peças reutilizáveis tipo Lego
-```
+## Sessão: JWT
 
-| Componente | Função |
-| :--- | :--- |
-| `Navbar` | Barra de navegação, com o menu do utilizador |
-| `SummaryCards` | Os 4 indicadores do resumo, calculados a partir das subscrições |
-| `SubscriptionTable` | Tabela das subscrições, com os botões de editar e apagar |
-| `ServiceFormModal` | Formulário da subscrição, em modo de criação ou de edição |
-| `ConfirmModal` | Pedido de confirmação antes de apagar |
-| `FormField` | Campo de formulário com `<label>` e mensagem de erro |
-| `Spinner` | Estado "a carregar" |
-| `ErrorBox` | Estado de erro, com o botão "Tentar de novo" |
-| `Empty` | Estado "sem registos" |
+Foi escolhido o **JWT** em vez de sessões no servidor, porque a API não precisa de guardar sessões e não é preciso proteção CSRF.
+
+* **Login:** a API verifica a password com o bcrypt e devolve um token assinado (HS256) com o `sub` e o `role`, válido por **1 hora**.
+* **Pedidos:** o frontend envia `Authorization: Bearer <token>`. A API valida a assinatura, o algoritmo e a expiração em todas as rotas protegidas.
+* **Logout:** o frontend apaga o token; o token também deixa de ser aceite quando expira.
+* **Armazenamento:** o token fica no `localStorage`. O risco é se houver um script injetado poderia lê-lo.
+* **401:** com um token em falta, inválido ou expirado, o frontend apaga a sessão e volta ao login. **403:** mostra "Acesso recusado".
+
+## Outras proteções
+
+* As passwords são guardadas só como hash bcrypt, e o `passwordHash` nunca é devolvido nas respostas.
+* O login devolve sempre "Credenciais inválidas".
+* Os emails são guardados em minúsculas.
+* Validação no servidor com Zod.
+* CORS só para `http://localhost:5173`, e limite de 10 kB no corpo dos pedidos.
 
 ## Testes
 
-Testes manuais. As capturas de ecrã estão em `tests/tp4/evidencias/`.
+Coleção do Postman em `tests/tp5/postman/TP5-seguranca.postman_collection.json`. As capturas estão em `tests/tp5/`.
 
-| Teste | Evidência |
+| Teste | Esperado | 
 | :--- | :--- |
-| Abrir o painel principal | `01-painel.png` |
-| Pesquisar "netflix" | `02-pesquisa.png` |
-| Criar uma subscrição e recarregar a página | `03-criar-depois-f5.png` |
-| Criar com os campos vazios | `04-validacao.png` |
-| Criar com um nome repetido | `05-erro-409.png` |
-| API desligada | `06-api-desligada.png` |
-| Painel no ecrã de telemóvel | `07-mobile.png` |
-
-## Limitações conhecidas
-
-* A pesquisa só encontra o **nome completo** do serviço (a API usa `equals`) ou seja "netflix" encontra "Netflix", mas "net" não.
-* Não foram feitos testes automáticos.
-* A pesquisa mostra as subscrições de todos os utilizadores, e não só as do utilizador escolhido vai ser corrigido no Tp5.
+| A1 – Registo válido | 201 |
+| A2 – Login com password errada | 401 "Credenciais inválidas" |
+| A3/A4/A5 – Login USER, USER e ADMIN | 200 com token |
+| S1 – Recurso protegido sem token | 401 |
+| R1 – Criar subscrição | 201, dono = utilizador da sessão |
+| R2 – Listar as subscrições da Maria | 200 |
+| R3 – IDOR: ver a subscrição de outro utilizador | 404 |
+| R4 – Mass Assignment: enviar `userId` no body | 400 |
+| U1 – USER lista utilizadores | 403 |
+| U2 – ADMIN lista utilizadores | 200 |
 
 ## Commit a avaliar
 
-Tag `tp4-entrega`.
+Tag `tp5-entrega`.
 
 ## Utilização de IA
 
 * **Ferramenta:** Claude
-* **Finalidade:** Planeamento do trabalho, explicação dos conceitos de React (componentes, props, estado, efeitos, rotas) e revisão do código.
-* **Partes geradas:** O  `api.js`, a ligação das páginas à API e o menu de utilizador foram gerados com ajuda da IA, e depois adaptados e testados por mim. O HTML e o CSS do painel foram escritos por mim, com a explicação da IA.
+* **Finalidade:** Planeamento do trabalho, explicação dos conceitos de segurança (JWT, bcrypt, RBAC, IDOR, Mass Assignment) e revisão do código.
