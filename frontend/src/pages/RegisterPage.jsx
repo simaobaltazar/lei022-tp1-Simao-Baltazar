@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import FormField from "../components/FormField";
 import { validateUser } from "../utils";
+import { register } from "../api";
 
 function RegisterPage() {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [registerError, setRegisterError] = useState("");
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setRegisterError("");
 
@@ -31,10 +32,13 @@ function RegisterPage() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await register({ nameUser: nameUser.trim(), email: email.trim(), password });
       navigate("/login");
-    }, 800);
+    } catch (error) {
+      setRegisterError(error.message);
+      setLoading(false);
+    }
   }
 
   return (

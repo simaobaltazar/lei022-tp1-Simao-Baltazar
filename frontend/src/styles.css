@@ -471,6 +471,17 @@ p {
   color: var(--primary);
 }
 
+.logout-btn {
+  font: inherit;
+  font-size: 0.85rem;
+  color: #ffffff;
+  background: transparent;
+  border: 1px solid var(--primary-light);
+  border-radius: 8px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
 @media (max-width: 640px) {
   .navbar {
     flex-wrap: wrap;

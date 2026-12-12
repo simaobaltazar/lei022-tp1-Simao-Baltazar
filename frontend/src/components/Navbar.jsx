@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 
-function Navbar({ users, currentUser, onSelectUser }) {
+function Navbar({ user, onLogout }) {
   return (
     <header className="navbar">
       <span className="brand">
@@ -13,31 +13,14 @@ function Navbar({ users, currentUser, onSelectUser }) {
         </NavLink>
         <NavLink to="/search">Pesquisar</NavLink>
         <NavLink to="/settings">Definições</NavLink>
+        {user.role === "ADMIN" && <NavLink to="/users">Utilizadores</NavLink>}
       </nav>
 
       <div className="navbar-actions">
-        {users.length > 0 && (
-          <>
-            <label htmlFor="current-user" className="sr-only">
-              Utilizador atual
-            </label>
-            <select
-              id="current-user"
-              className="user-select"
-              value={currentUser ? currentUser.id : ""}
-              onChange={(event) => onSelectUser(Number(event.target.value))}
-            >
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nameUser}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        <NavLink to="/users/new" className="new-user-link">
-          + Utilizador
-        </NavLink>
+        <span className="navbar-user">{user.nameUser}</span>
+        <button type="button" className="logout-btn" onClick={onLogout}>
+          Sair
+        </button>
         <button type="button" className="bell" aria-label="Notificações">
           🔔
         </button>

@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import FormField from "../components/FormField";
+import { login } from "../api";
 
-function LoginPage() {
+function LoginPage({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [loginError, setLoginError] = useState("");
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setLoginError("");
 
@@ -22,11 +23,13 @@ function LoginPage() {
     }
 
     setLoading(true);
-    // Simulação: no passo F2.1 isto passa a ser o POST /api/auth/login
-    setTimeout(() => {
+    try {
+      const session = await login({ email: email.trim(), password });
+      onLogin(session);
+    } catch (error) {
+      setLoginError(error.message);
       setLoading(false);
-      setLoginError("Credenciais inválidas.");
-    }, 800);
+    }
   }
 
   return (
